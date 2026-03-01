@@ -1,0 +1,85 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+type stats struct {
+	min, max, sum float64
+	count int64
+}
+
+func main() {
+	f, err := os.Open("cities.txt")
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+
+
+	stationStats := make(map[string]stats)
+	defected := 0
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := scanner.Text()
+		station, tempStr, hasSemi := strings.Cut(line, ";")
+
+		if !hasSemi {
+			defected += 1
+			continue
+		}
+
+		temp, err := strconv.ParseFloat(tempStr, 64)
+		if err != nil {
+			panic(err)
+		}
+
+		s, ok := stationStats[station]
+
+		if !ok {
+			s.min = temp
+			s.max = temp
+			s.sum = temp
+			s.count = 1
+		} else {
+			s.min = min(s.min, temp)
+			s.max = max(s.max, temp)
+			s.sum += temp
+			s.count += 1
+		}
+
+		stationStats[station] = s
+	}
+
+	stations := make([]string, 0, len(stationStats))
+	for station := range stationStats {
+		stations = append(stations, station)
+	}
+
+	output_file, err := os.Create("processed_cities.txt")
+
+	if err != nil {
+		panic(err)
+	}
+
+	// output := bufio.NewWriter(os.Stdout)
+	output := bufio.NewWriter(output_file)
+
+	fmt.Fprint(output, "{")
+	for i, station := range stations {
+		if i > 0 {
+			fmt.Fprintf(output, "")
+		}
+
+		s := stationStats[station]
+		fmt.Fprintf(output, "%s=%.1f-%.1f-%.1f\n", station, s.min, s.max, s.sum)
+	}
+
+	fmt.Fprint(output, "}\n")
+	output.Flush()
+}
